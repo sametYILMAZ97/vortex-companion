@@ -13,7 +13,7 @@ internal static class Program
     }
 }
 
-internal sealed class CompanionForm : Form
+internal sealed class CompanionForm : CompanionWindow
 {
     private readonly TextBox filter = new() { Text = "RED4ext", AccessibleName = "Mod name filter", Dock = DockStyle.Fill };
     private readonly Button preview = new() { Text = "Preview", AutoSize = true };
@@ -28,21 +28,25 @@ internal sealed class CompanionForm : Form
     public CompanionForm()
     {
         Text = "Vortex Companion";
-        AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new(580, 340);
-        MinimumSize = new(470, 340);
+        StartPosition = FormStartPosition.CenterScreen;
+        ClientSize = new(640, 390);
+        MinimumSize = new(480, 390);
 
         var layout = new TableLayoutPanel { ColumnCount = 1, Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(16) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        void Section(string title, params Button[] actions)
+        void AddWorkflow(string title, string description, params Button[] actions)
         {
-            layout.Controls.Add(new Label { Text = title, AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
-            var row = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
+            var panel = new TableLayoutPanel { AutoSize = true, ColumnCount = 1 };
+            panel.Controls.Add(new Label { Text = description, AutoSize = true, Dock = DockStyle.Fill });
+            var row = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Margin = Padding.Empty };
             row.Controls.AddRange(actions);
-            layout.Controls.Add(row);
+            panel.Controls.Add(row);
+            var section = Section(title, panel);
+            section.AutoSize = true;
+            layout.Controls.Add(section);
         }
-        Section("Cyberpunk 2077 updates", clicker, checkUpdates);
-        Section("Mod reports and batch installs", modReport, openBackup);
+        AddWorkflow("Live updates", "Scan the Mods tab and submit updates directly to Vortex.", clicker, checkUpdates);
+        AddWorkflow("Reports and batch installs", "Review a backup, choose candidates, or download archives to install later.", modReport, openBackup);
         layout.Controls.Add(new Label { Text = "Mod Name filter", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
         layout.Controls.Add(filter);
         var filterActions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
@@ -50,7 +54,7 @@ internal sealed class CompanionForm : Form
         layout.Controls.Add(filterActions);
         layout.Controls.Add(status);
         Controls.Add(layout);
-        status.Text = "For live updates, open the Mods tab in Vortex and choose Vortex auto-clicker. For download-first batches, start with a mod report.";
+        status.Text = "Open Cyberpunk 2077 → Mods for live actions. Reports work with Vortex closed.";
 
         filter.TextChanged += (_, _) =>
         {

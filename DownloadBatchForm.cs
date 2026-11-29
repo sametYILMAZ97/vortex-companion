@@ -5,7 +5,7 @@ using System.Windows.Automation;
 
 namespace VortexCompanion;
 
-internal sealed class DownloadBatchForm : Form
+internal sealed class DownloadBatchForm : CompanionWindow
 {
     private sealed class Item(ModUpdateTarget target)
     {
@@ -29,6 +29,7 @@ internal sealed class DownloadBatchForm : Form
     private readonly Button install = new() { AutoSize = true };
     private readonly Button stop = new() { Text = "Stop batch", AutoSize = true };
     private CancellationTokenSource? running;
+    private string guidance = "";
 
     public DownloadBatchForm(IReadOnlyList<ModUpdateTarget> targets)
     {
@@ -44,7 +45,9 @@ internal sealed class DownloadBatchForm : Form
                 entry.Target.NexusFileId, entry.Download, entry.Install, "", "");
 
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-        actions.Controls.AddRange([download, install, stop]);
+        var export = new Button { Text = "Save results…", AutoSize = true };
+        export.Click += (_, _) => ExportResults("download-install-results.csv", GridRows(results));
+        actions.Controls.AddRange([download, install, stop, export]);
         var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 3, Dock = DockStyle.Fill };
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -178,10 +181,11 @@ internal sealed class DownloadBatchForm : Form
 
     private void RefreshStatus(string? message = null)
     {
-        if (message is not null)
-            status.Text = $"{items.Count(item => item.Download == "Downloaded")} downloaded · "
+        guidance = message ?? guidance;
+        status.Text = $"{items.Count(item => item.Download == "Downloaded")} downloaded · "
                 + $"{items.Count(item => item.Install == "Installed")} installed · "
-                + $"{items.Count(item => item.Install == "Already installed")} already installed\n{message}";
+                + $"{items.Count(item => item.Install == "Already installed")} already installed · "
+                + $"{items.Count(item => item.Download == "Not confirmed" || item.Install == "Not confirmed")} unconfirmed\n{guidance}";
         for (var i = 0; i < items.Length; i++)
         {
             var entry = items[i];

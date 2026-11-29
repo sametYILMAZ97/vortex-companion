@@ -67,3 +67,18 @@ This uses normal individual updates, not premium bulk downloading. The report's 
 3. Review the rows and compatibility, then click **Install downloaded batch** once. Keep Vortex on Cyberpunk 2077 → Mods. The companion submits only the archives it staged in this window, one at a time, and waits for a Vortex install result before submitting the next. Answer any Vortex installer or replacement prompts yourself.
 
 The table shows each mod's version change, Nexus file ID, download status, archive name, Vortex install status, and details. A successful install does not verify which version is active, that deployment completed, or that the game runs. The batch stops on uncertainty instead of using an unrelated archive or assuming an install succeeded. Batch results are kept in the open window, not saved across restarts.
+
+## Find mods and keep results
+
+In the report, search by mod name or turn on **Queueable only**. **Select shown candidates** selects only eligible rows matching those filters. Hidden rows cannot enter a queue. **Save shown rows…** exports the currently visible report to CSV, not the full inventory.
+
+Use **Save results…** in the auto-clicker or download-first batch to keep outcomes before closing the window. The verified queue shows its progress and keeps a history of installed, already installed, and skipped entries.
+
+## Developer checks
+
+Run these on Windows with the .NET 8 SDK and PowerShell 7. The smoke checks use a synthetic inventory; they do not click Vortex, access Nexus, or install anything.
+
+```powershell
+dotnet build VortexCompanion.csproj --configuration Release --warnaserror
+pwsh -NoProfile -STA -File ./Test-Companion.ps1
+```

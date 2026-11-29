@@ -1,6 +1,6 @@
 namespace VortexCompanion;
 
-internal sealed class ModReportForm : Form
+internal sealed class ModReportForm : CompanionWindow
 {
     public ModReportForm(ModReport report)
     {
@@ -50,9 +50,26 @@ internal sealed class ModReportForm : Form
                 + $"None indicated: {Count(CachedUpdate.NotIndicated)} | Unknown: {Count(CachedUpdate.Unknown)}\n"
                 + "Cache only. Confirmed means documented patch support for the installed release, not verified dependencies or in-game behavior.",
         };
+        var search = new TextBox { Width = 210, PlaceholderText = "Search by mod name", AccessibleName = "Search by mod name" };
+        var eligibleOnly = new CheckBox { Text = "Queueable only", AutoSize = true };
+        var selectShown = new Button { Text = "Select shown candidates", AutoSize = true };
+        var export = new Button { Text = "Save shown rows…", AutoSize = true };
+        var matches = new Label { AutoSize = true, Margin = new Padding(6) };
+        var filters = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(4) };
+        filters.Controls.AddRange([search, eligibleOnly, selectShown, export, matches]);
+        selectShown.Click += (_, _) =>
+        {
+            grid.ClearSelection();
+            foreach (DataGridViewRow row in grid.Rows)
+                if (row.Visible && row.Tag is ModUpdateTarget) row.Selected = true;
+        };
+        export.Click += (_, _) => ExportResults("cyberpunk-mod-report.csv", GridRows(grid));
+
         var selected = new Button { AutoSize = true };
         var batch = new Button { Text = "Download first, install later…", AutoSize = true };
         var selectionStatus = new Label { AutoSize = true, Margin = new Padding(8, 8, 0, 0) };
+        search.TextChanged += (_, _) => FilterRows();
+        eligibleOnly.CheckedChanged += (_, _) => FilterRows();
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(4) };
         actions.Controls.Add(selected);
         actions.Controls.Add(batch);
@@ -75,18 +92,43 @@ internal sealed class ModReportForm : Form
             queue.ShowDialog(this);
         }
         ShowSelection();
-        var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 3, Dock = DockStyle.Fill };
+        var layout = new TableLayoutPanel { ColumnCount = 1, RowCount = 4, Dock = DockStyle.Fill, Padding = new Padding(6) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.Controls.Add(summary, 0, 0);
-        layout.Controls.Add(grid, 0, 1);
-        layout.Controls.Add(actions, 0, 2);
+        layout.Controls.Add(filters, 0, 1);
+        layout.Controls.Add(grid, 0, 2);
+        layout.Controls.Add(actions, 0, 3);
         Controls.Add(layout);
+        Shown += (_, _) => { FilterRows(); search.Focus(); };
+
+        void FilterRows()
+        {
+            var term = search.Text.Trim();
+            int visible = 0, queueable = 0;
+            grid.CurrentCell = null;
+            foreach (DataGridViewRow row in grid.Rows)
+            {
+                var show = (!eligibleOnly.Checked || row.Tag is ModUpdateTarget) &&
+                    (row.Cells[0].Value?.ToString() ?? "").Contains(term, StringComparison.OrdinalIgnoreCase);
+                if (!show) row.Selected = false;
+                row.Visible = show;
+                if (!show) continue;
+                visible++;
+                if (row.Tag is ModUpdateTarget) queueable++;
+            }
+            matches.Text = $"{visible} of {grid.Rows.Count} shown";
+            selectShown.Enabled = queueable > 0;
+            export.Enabled = visible > 0;
+            ShowSelection();
+        }
 
         int Count(CachedUpdate state) => report.Mods.Count(mod => mod.Update == state);
 
-        ModUpdateTarget[] SelectedTargets() => grid.SelectedRows.Cast<DataGridViewRow>()
+        ModUpdateTarget[] SelectedTargets() => grid.SelectedRows.Cast<DataGridViewRow>().Where(row => row.Visible)
             .OrderBy(row => row.Index).Select(row => row.Tag).OfType<ModUpdateTarget>().ToArray();
 
         void ShowSelection()

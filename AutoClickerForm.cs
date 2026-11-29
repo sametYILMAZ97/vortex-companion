@@ -3,7 +3,7 @@ using System.Windows.Automation;
 
 namespace VortexCompanion;
 
-internal sealed class AutoClickerForm : Form
+internal sealed class AutoClickerForm : CompanionWindow
 {
     private readonly System.Windows.Forms.Timer stopKeys = new() { Interval = 30 };
     private readonly ListBox updates = new()
@@ -15,6 +15,7 @@ internal sealed class AutoClickerForm : Form
     private readonly Button selectAll = new() { Text = "Select all listed", AutoSize = true };
     private readonly Button start = new() { AutoSize = true };
     private readonly Button stop = new() { Text = "Stop", AutoSize = true };
+    private readonly Button export = new() { Text = "Save results…", AutoSize = true };
     private readonly Label status = new() { AutoSize = true, MaximumSize = new(600, 0) };
     private VortexWindow window;
     private CancellationTokenSource? running;
@@ -41,13 +42,15 @@ internal sealed class AutoClickerForm : Form
             MaximumSize = new(600, 0),
             Text = "Open Cyberpunk 2077 → Mods. Expand Update available, scan the table, then start the selected updates together."
         }, 0, 0);
-        layout.Controls.Add(updates, 0, 1);
+        layout.Controls.Add(Section("Available updates", updates), 0, 1);
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
-        actions.Controls.AddRange([refresh, selectAll, start, stop]);
+        actions.Controls.AddRange([refresh, selectAll, start, stop, export]);
         layout.Controls.Add(actions, 0, 2);
         layout.Controls.Add(status, 0, 3);
-        layout.Controls.Add(results, 0, 4);
+        layout.Controls.Add(Section("Results of the latest run", results), 0, 4);
         Controls.Add(layout);
+        export.Click += (_, _) => ExportResults("vortex-update-results.csv",
+            results.Items.Cast<string>().Select(result => new[] { result }).Prepend(["Update result"]));
 
         refresh.Click += async (_, _) => await RunAsync(async token =>
         {
@@ -178,6 +181,7 @@ internal sealed class AutoClickerForm : Form
         start.Text = $"Start selected updates ({updates.SelectedItems.Count})";
         start.Enabled = running is null && updates.SelectedItems.Count > 0;
         stop.Enabled = running is not null;
+        export.Enabled = running is null && results.Items.Count > 0;
     }
 
     private async Task<bool> WaitForHandoff(DateTimeOffset since, ModUpdateTarget target, CancellationToken token)

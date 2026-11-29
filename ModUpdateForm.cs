@@ -4,7 +4,7 @@ using System.Windows.Automation;
 
 namespace VortexCompanion;
 
-internal sealed class ModUpdateForm : Form
+internal sealed class ModUpdateForm : CompanionWindow
 {
     private readonly IReadOnlyList<ModUpdateTarget> queue;
     private readonly Label item = new() { AutoSize = true, MaximumSize = new(710, 0) };
@@ -13,6 +13,8 @@ internal sealed class ModUpdateForm : Form
     private readonly Button stop = new() { Text = "Stop after current action", AutoSize = true };
     private readonly Button install = new() { Text = "Install from file in Vortex…", AutoSize = true };
     private readonly Button skip = new() { Text = "Skip this mod", AutoSize = true };
+    private readonly ListBox history = new() { AccessibleName = "Queue history", HorizontalScrollbar = true };
+    private readonly ProgressBar progress = new() { Dock = DockStyle.Top, AccessibleName = "Queue progress" };
     private int index;
     private VortexWindow? requestedWindow;
     private DateTime requestedUtc;
@@ -26,11 +28,17 @@ internal sealed class ModUpdateForm : Form
         ClientSize = new(750, 300);
         MinimumSize = new(720, 300);
         var layout = new TableLayoutPanel { ColumnCount = 1, Dock = DockStyle.Fill, Padding = new Padding(12) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (var row = 0; row < 4; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        progress.Maximum = Math.Max(1, queue.Count);
         layout.Controls.Add(item);
+        layout.Controls.Add(progress);
         var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
         actions.Controls.AddRange([start, stop, install, skip]);
         layout.Controls.Add(actions);
         layout.Controls.Add(status);
+        layout.Controls.Add(Section("Completed and skipped items", history));
         Controls.Add(layout);
 
         start.Click += async (_, _) => await RunQueueAsync();
@@ -43,7 +51,7 @@ internal sealed class ModUpdateForm : Form
         skip.Click += (_, _) =>
         {
             if (running is not null || openingPicker) return;
-            Advance();
+            Advance("Skipped");
             status.Text = "Skipped. Start the remaining queue when ready.";
         };
         install.Click += async (_, _) =>
@@ -96,7 +104,7 @@ internal sealed class ModUpdateForm : Form
                     run.Token.ThrowIfCancellationRequested();
                     if (alreadyInstalled)
                     {
-                        Advance();
+                        Advance("Already installed");
                         continue;
                     }
                     requestedUtc = DateTime.UtcNow;
@@ -129,7 +137,7 @@ internal sealed class ModUpdateForm : Form
                     return;
                 }
                 run.Token.ThrowIfCancellationRequested();
-                Advance();
+                Advance("Verified installed");
             }
 
             status.Text = "Queue finished. Review deployment and game compatibility in Vortex.";
@@ -149,9 +157,13 @@ internal sealed class ModUpdateForm : Form
         }
     }
 
-    private void Advance()
+    private void Advance(string outcome)
     {
+        var target = queue[index];
+        history.Items.Add($"{outcome} — {target.Name}: {target.Installed} → {target.Candidate}");
+        history.TopIndex = history.Items.Count - 1;
         index++;
+        progress.Value = index;
         requestedWindow = null;
         ShowPosition();
     }
